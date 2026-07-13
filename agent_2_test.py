@@ -10,7 +10,8 @@ from langchain.messages import RemoveMessage
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langchain_groq import ChatGroq
-from langgraph.checkpoint.memory import InMemorySaver
+
+# from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
@@ -142,7 +143,7 @@ General_chatbot_system_message = SystemMessage(
 # Initialize Groq LLM
 llm = ChatGroq(
     api_key=GROQ_API_KEY,
-    model_name="llama-3.1-8b-instant",
+    model="llama-3.1-8b-instant",
     temperature=0.2,
     max_tokens=512,
 )
@@ -205,7 +206,7 @@ def detect_intent_node(state: chatState) -> chatState:
     Simple keyword-based intent detection.
     """
     # get the lastest user message content
-    last_user_msg = state["messages"][-1].content.lower()
+    last_user_msg = state["messages"][-1].content
 
     finance_keywords = [
         "stock",
