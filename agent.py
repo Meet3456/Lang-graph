@@ -143,7 +143,7 @@ General_chatbot_system_message = SystemMessage(
 # Initialize Groq LLM
 llm = ChatGroq(
     api_key=GROQ_API_KEY,
-    model="llama-3.1-8b-instant",
+    model="openai/gpt-oss-20b",
     temperature=0.2,
     max_tokens=512,
 )
@@ -206,7 +206,9 @@ def detect_intent_node(state: chatState) -> chatState:
     Simple keyword-based intent detection.
     """
     # get the lastest user message content
-    last_user_msg = state["messages"][-1].content.lower()
+    last_user_msg = state["messages"][-1].content
+
+    print("last user message : ",last_user_msg)
 
     finance_keywords = [
         "stock",
@@ -240,7 +242,7 @@ def chat_node(state: chatState) -> chatState:
     """
     messages = []
 
-    # inject the summary if present in the state
+    # inject the summary in SystemMessage if present in the state
     if state.get("summary"):
         messages.append(
             SystemMessage(
@@ -265,6 +267,22 @@ def chat_node(state: chatState) -> chatState:
 
     print("[CHAT NODE] Sending messages to LLM...")
 
+    print("\n========== MESSAGES DEBUG ==========")
+
+    for i, msg in enumerate(messages):
+        print(f"\nMessage {i}")
+        print("Type:", type(msg).__name__)
+        print("Name:", getattr(msg, "name", None))
+        print("Content:", msg.content)
+
+        if hasattr(msg, "tool_calls"):
+            print("Tool Calls:", msg.tool_calls)
+
+        if hasattr(msg, "tool_call_id"):
+            print("Tool Call ID:", msg.tool_call_id)
+
+    print("====================================\n")
+
     # Get the response of the current user ques (summary + SystemPrompt + Current Ques):
     response = model.invoke(messages)
 
@@ -273,54 +291,44 @@ def chat_node(state: chatState) -> chatState:
 
 
 def summarize_node(state: chatState):
-    # Fetch the existing summary of conversation from the state
     existing_summary = state.get("summary", "")
 
-    # Build summarization prompt bases on the existing_summary value
-
-    # if existing_summary exists:
     if existing_summary:
         summary_message = HumanMessage(
-            content=(
-                f"""
-                    Expand the summary below by incorporating the above conversation while preserving context, key points, and 
-                    user intent. Rework the summary if needed. Ensure that no critical information is lost and that the 
-                    conversation can continue naturally without gaps. Keep the summary concise yet informative, removing 
-                    unnecessary repetition while maintaining clarity.
-                    
-                    Only return the updated summary. Do not add explanations, section headers, or extra commentary.
+            content=f"""
+            Update the existing conversation summary using the
+            complete conversation history below.
 
-                    Existing summary:
+            Preserve important information, user details,
+            tool results, and conversation context.
 
-                    {existing_summary}
-                """
-            )
+            Existing summary:
+            {existing_summary}
+
+            Return only the updated summary.
+            """
         )
-
     else:
-        # if no summary exists create a one for the given conversation
         summary_message = HumanMessage(
             content="""
-                Summarize the above conversation while preserving full context, key points, and user intent. Your response should be concise yet detailed enough to ensure seamless continuation of the discussion. Avoid redundancy, Maintain clarity, and retain all necessary details for future exchanges.
-                Only return the summarized content. Do not add explanations, section headers, or extra commentary.
+            Summarize the complete conversation history.
+            Preserve user details, important facts, tool results,
+            and user intent.
+
+            Return only the summary.
             """
         )
 
-    # Add prompt with the recent state messages:
     messages_with_summary = state["messages"] + [summary_message]
 
-    # Invoke the llm with the summary and recent messgaes to create new summary or update the existing one:
     response = llm.invoke(messages_with_summary)
 
-    # Keep only the lastest(newest) 2 messages in the state["message"] rest all goes to the delete_message(as we dont need them -> summary has been created for the same)
-    messages_to_delete = state["messages"][:-4]
+    # Delete ALL existing messages after summarization.
+    messages_to_delete = [RemoveMessage(id=m.id) for m in state["messages"]]
 
     print("[SUMMARIZATION] Conversation summarized.")
 
-    return {
-        "summary": response.content,
-        "messages": [RemoveMessage(id=m.id) for m in messages_to_delete],
-    }
+    return {"summary": response.content, "messages": messages_to_delete}
 
 
 def route_after_chat(state: chatState):

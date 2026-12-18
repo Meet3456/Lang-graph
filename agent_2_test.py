@@ -143,7 +143,7 @@ General_chatbot_system_message = SystemMessage(
 # Initialize Groq LLM
 llm = ChatGroq(
     api_key=GROQ_API_KEY,
-    model="llama-3.1-8b-instant",
+    model="openai/gpt-oss-20b",
     temperature=0.2,
     max_tokens=512,
 )
@@ -401,3 +401,5 @@ builder.add_edge("summarize", END)
 
 # memory = InMemorySaver()
 graph_new = builder.compile()
+
+print(graph_new)
